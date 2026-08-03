@@ -1,17 +1,20 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ArrowRight, Clock3, Gauge, Keyboard, Play, Sparkles, Target, Zap } from 'lucide-react';
+import { ArrowRight, Clock3, Crosshair, Gamepad2, Gauge, Keyboard, Play, Sparkles, Target, Zap } from 'lucide-react';
 import { supabase } from './utils/supabase';
 import { HighScores } from './components/HighScores';
 import { GameInstructions } from './components/GameInstructions';
 import { LevelSelector } from './components/LevelSelector';
 import { GameAudio } from './components/GameAudio';
 import { GAME_LEVELS } from './utils/gameConfig';
+import type { GameMode } from './utils/gameConfig';
+import { FallingKeysGame } from './components/FallingKeysGame';
 
 interface Score {
   name: string;
   level: number;
   score: number;
   created_at: string;
+  game_mode: GameMode;
 }
 
 function App() {
@@ -29,16 +32,18 @@ function App() {
   const [currentLevel, setCurrentLevel] = useState(1);
   const [shiftPressed, setShiftPressed] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [gameMode, setGameMode] = useState<GameMode>('focus');
+  const [gameSession, setGameSession] = useState(0);
   const gameStartedAt = useRef<number | null>(null);
 
   // Update document title based on game state
   useEffect(() => {
     if (gameActive) {
-      document.title = `Time: ${timeLeft}s | Score: ${score} - Typing Balance`;
+      document.title = `Time: ${timeLeft}s | Score: ${score} - ${gameMode === 'falling' ? 'Falling Keys' : 'Typing Balance'}`;
     } else {
       document.title = 'Typing Balance - Improve Your Typing Skills';
     }
-  }, [gameActive, timeLeft, score]);
+  }, [gameActive, gameMode, timeLeft, score]);
 
   const fetchHighScores = useCallback(async () => {
     setScoresLoading(true);
@@ -46,8 +51,9 @@ function App() {
 
     const { data, error } = await supabase
       .from('scores')
-      .select('name, level, score, created_at')
+      .select('name, level, score, game_mode, created_at')
       .eq('level', currentLevel)
+      .eq('game_mode', gameMode)
       .order('score', { ascending: false })
       .limit(10);
     
@@ -61,7 +67,12 @@ function App() {
     
     setHighScores((data ?? []) as Score[]);
     setScoresLoading(false);
-  }, [currentLevel]);
+  }, [currentLevel, gameMode]);
+
+  const finishGame = useCallback(() => {
+    setGameActive(false);
+    setShowNameInput(true);
+  }, []);
 
   useEffect(() => {
     void fetchHighScores();
@@ -74,17 +85,16 @@ function App() {
       }, 1000);
       return () => clearInterval(timer);
     } else if (timeLeft === 0) {
-      setGameActive(false);
-      setShowNameInput(true);
+      finishGame();
     }
-  }, [gameActive, timeLeft]);
+  }, [finishGame, gameActive, timeLeft]);
 
   useEffect(() => {
-    if (gameActive) {
+    if (gameActive && gameMode === 'focus') {
       const levelConfig = GAME_LEVELS[currentLevel];
       setCurrentKey(levelConfig.keys[Math.floor(Math.random() * levelConfig.keys.length)]);
     }
-  }, [gameActive, currentLevel]);
+  }, [gameActive, currentLevel, gameMode]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Shift') {
@@ -99,7 +109,7 @@ function App() {
   }, []);
 
   const handleKeyPress = useCallback((e: KeyboardEvent) => {
-    if (!gameActive) return;
+    if (!gameActive || gameMode !== 'focus') return;
     
     const levelConfig = GAME_LEVELS[currentLevel];
     const pressedKey = e.key;
@@ -116,7 +126,7 @@ function App() {
       setScore((prev) => Math.max(0, prev + levelConfig.incorrectPoints));
       setIsError(true);
     }
-  }, [currentKey, currentLevel, gameActive, shiftPressed]);
+  }, [currentKey, currentLevel, gameActive, gameMode, shiftPressed]);
 
   useEffect(() => {
     window.addEventListener('keypress', handleKeyPress);
@@ -137,6 +147,7 @@ function App() {
     setShowNameInput(false);
     setIsError(false);
     setSubmissionError('');
+    setGameSession((previous) => previous + 1);
   };
 
   const handleScoreSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -149,7 +160,7 @@ function App() {
     setSubmissionError('');
 
     const { error } = await supabase.functions.invoke('submit-score', {
-      body: { name, level: currentLevel, score, duration_ms: durationMs },
+      body: { name, level: currentLevel, score, game_mode: gameMode, duration_ms: durationMs },
     });
 
     if (error) {
@@ -234,10 +245,36 @@ function App() {
           <section aria-labelledby="level-heading" className="mb-5">
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Choose your drill</p>
-                <h2 id="level-heading" className="mt-1 text-lg font-semibold text-white">Training level</h2>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Choose your game</p>
+                <h2 id="level-heading" className="mt-1 text-lg font-semibold text-white">Game mode and level</h2>
               </div>
               <p className="hidden text-sm text-slate-500 sm:block">Switch levels between rounds</p>
+            </div>
+            <div className="mb-3 grid gap-3 sm:grid-cols-2">
+              {([
+                { id: 'focus' as const, icon: Crosshair, name: 'Focus Drill', copy: 'One key at a time for pure accuracy' },
+                { id: 'falling' as const, icon: Gamepad2, name: 'Falling Keys', copy: 'Beat the drop, protect your lives, build combos' },
+              ]).map(({ id, icon: Icon, name, copy }) => {
+                const selected = gameMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={gameActive}
+                    onClick={() => setGameMode(id)}
+                    aria-pressed={selected}
+                    className={`flex items-center gap-4 rounded-2xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-60 ${selected ? 'border-cyan-300/40 bg-cyan-300/[0.1] shadow-[0_12px_30px_-20px_rgba(34,211,238,0.8)]' : 'border-white/10 bg-white/[0.035] hover:border-white/20 hover:bg-white/[0.06]'}`}
+                  >
+                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${selected ? 'bg-cyan-300 text-slate-950' : 'bg-white/[0.07] text-slate-300'}`}>
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span className="block font-bold text-white">{name}</span>
+                      <span className="mt-1 block text-xs text-slate-400">{copy}</span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <LevelSelector currentLevel={currentLevel} onLevelSelect={setCurrentLevel} gameActive={gameActive} />
           </section>
@@ -248,13 +285,13 @@ function App() {
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-400/10 font-mono text-sm font-bold text-violet-200">0{currentLevel}</span>
                   <div>
-                    <p className="text-sm font-semibold text-white">{currentLevelConfig.name}</p>
+                    <p className="text-sm font-semibold text-white">{gameMode === 'falling' ? 'Falling Keys' : currentLevelConfig.name}</p>
                     <p className="text-xs text-slate-500">{gameActive ? 'Round in progress' : showNameInput ? 'Round complete' : 'Ready when you are'}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
                   <Zap className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                  +{currentLevelConfig.correctPoints} correct / {currentLevelConfig.incorrectPoints} miss
+                  +{currentLevelConfig.correctPoints} correct / {currentLevelConfig.incorrectPoints} miss{gameMode === 'falling' ? ' · combo bonus' : ''}
                 </div>
               </div>
 
@@ -263,9 +300,9 @@ function App() {
                   <div className="keycap mb-7 flex h-28 w-28 items-center justify-center rounded-[28px] border border-white/15 bg-gradient-to-br from-white/[0.12] to-white/[0.035] shadow-[0_18px_0_rgba(2,6,23,0.85),0_30px_60px_-25px_rgba(34,211,238,0.35)]">
                     <Keyboard className="h-10 w-10 text-cyan-200" aria-hidden="true" />
                   </div>
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">Level {currentLevel}</p>
-                  <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">{currentLevelConfig.name}</h2>
-                  <p className="mt-3 max-w-md text-sm leading-6 text-slate-400 sm:text-base">{currentLevelConfig.description}</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">{gameMode === 'falling' ? 'Arcade mode' : `Level ${currentLevel}`}</p>
+                  <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">{gameMode === 'falling' ? 'Falling Keys' : currentLevelConfig.name}</h2>
+                  <p className="mt-3 max-w-md text-sm leading-6 text-slate-400 sm:text-base">{gameMode === 'falling' ? 'Type each key before it reaches the danger line. You have three lives, and every five-key combo unlocks bonus points.' : currentLevelConfig.description}</p>
                   <button
                     type="button"
                     onClick={startGame}
@@ -300,7 +337,7 @@ function App() {
                     <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-violet-400 transition-[width] duration-1000 ease-linear" style={{ width: `${timeProgress}%` }} />
                   </div>
 
-                  <div className="flex flex-col items-center text-center">
+                  {gameMode === 'focus' ? <div className="flex flex-col items-center text-center">
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Type this key</p>
                     <div key={currentKey} className={`key-pop mt-5 flex h-36 w-36 items-center justify-center rounded-[34px] border font-mono text-7xl font-black uppercase shadow-[0_20px_0_rgba(2,6,23,0.95),0_35px_70px_-30px_rgba(34,211,238,0.45)] transition-colors sm:h-40 sm:w-40 sm:text-8xl ${
                       isError
@@ -316,7 +353,14 @@ function App() {
                     ) : (
                       <p className="mt-7 text-sm text-slate-500">Stay relaxed. Accuracy builds speed.</p>
                     )}
-                  </div>
+                  </div> : (
+                    <FallingKeysGame
+                      level={currentLevel}
+                      sessionId={gameSession}
+                      onScore={(points) => setScore((previous) => Math.max(0, previous + points))}
+                      onGameOver={finishGame}
+                    />
+                  )}
                 </div>
               )}
 
@@ -327,7 +371,7 @@ function App() {
                   </div>
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">Round complete</p>
                   <h2 className="mt-3 text-3xl font-bold tracking-tight text-white">Nice work.</h2>
-                  <p className="mt-2 text-slate-400">You finished level {currentLevel} with</p>
+                  <p className="mt-2 text-slate-400">You finished {gameMode === 'falling' ? 'Falling Keys' : `level ${currentLevel}`} with</p>
                   <p className="mt-4 font-mono text-6xl font-black text-gradient">{score}</p>
                   <p className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-500">points</p>
 
@@ -357,10 +401,10 @@ function App() {
               )}
             </section>
 
-            <HighScores scores={highScores} currentLevel={currentLevel} isLoading={scoresLoading} error={scoresError} onRetry={fetchHighScores} />
+            <HighScores scores={highScores} currentLevel={currentLevel} gameMode={gameMode} isLoading={scoresLoading} error={scoresError} onRetry={fetchHighScores} />
           </div>
 
-          <GameInstructions level={currentLevel} />
+          <GameInstructions level={currentLevel} gameMode={gameMode} />
         </main>
 
         <footer className="mt-8 flex flex-col gap-2 border-t border-white/[0.07] py-6 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">

@@ -14,6 +14,7 @@ const maximumScoreByLevel: Record<number, number> = {
   2: 1800,
   3: 1200,
 };
+const gameModes = new Set(["focus", "falling"]);
 
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: jsonHeaders });
@@ -91,6 +92,7 @@ Deno.serve(async (req: Request) => {
     const level = body.level;
     const score = body.score;
     const durationMs = body.duration_ms;
+    const gameMode = body.game_mode ?? "focus";
 
     if (name.length < 1 || name.length > 12) {
       return jsonResponse({ error: "Name must be between 1 and 12 characters" }, 400);
@@ -101,14 +103,18 @@ Deno.serve(async (req: Request) => {
     if (!Number.isInteger(score) || score < 0 || score > maximumScoreByLevel[level]) {
       return jsonResponse({ error: "Invalid score" }, 400);
     }
-    if (!Number.isFinite(durationMs) || durationMs < 55_000 || durationMs > 300_000) {
+    if (typeof gameMode !== "string" || !gameModes.has(gameMode)) {
+      return jsonResponse({ error: "Invalid game mode" }, 400);
+    }
+    const minimumDurationMs = gameMode === "falling" ? 3_000 : 55_000;
+    if (!Number.isFinite(durationMs) || durationMs < minimumDurationMs || durationMs > 300_000) {
       return jsonResponse({ error: "Invalid game duration" }, 400);
     }
 
     const { data, error } = await supabase
       .from("scores")
-      .insert({ name, level, score })
-      .select("name, level, score, created_at")
+      .insert({ name, level, score, game_mode: gameMode })
+      .select("name, level, score, game_mode, created_at")
       .single();
 
     if (error) throw error;
