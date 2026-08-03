@@ -1,3 +1,5 @@
+export type GameMode = 'focus' | 'falling';
+
 export const GAME_LEVELS = {
   1: {
     keys: ['q', 'w', 'e', 'r', 't', 'a', 's', 'd', 'f', 'g', 'z', 'x', 'c', 'v', 'b'],

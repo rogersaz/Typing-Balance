@@ -1,12 +1,14 @@
 import React from 'react';
 import { Crown, Medal, RotateCw, Trophy } from 'lucide-react';
 import { GAME_LEVELS } from '../utils/gameConfig';
+import type { GameMode } from '../utils/gameConfig';
 
 interface Score {
   name: string;
   level: number;
   score: number;
   created_at: string;
+  game_mode: GameMode;
 }
 
 interface HighScoresProps {
@@ -15,10 +17,11 @@ interface HighScoresProps {
   isLoading: boolean;
   error: string;
   onRetry: () => void;
+  gameMode: GameMode;
 }
 
-export const HighScores = ({ scores, currentLevel, isLoading, error, onRetry }: HighScoresProps) => {
-  const levelScores = scores.filter(score => score.level === currentLevel);
+export const HighScores = ({ scores, currentLevel, isLoading, error, onRetry, gameMode }: HighScoresProps) => {
+  const levelScores = scores.filter(score => score.level === currentLevel && score.game_mode === gameMode);
 
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -38,7 +41,7 @@ export const HighScores = ({ scores, currentLevel, isLoading, error, onRetry }: 
               Leaderboard
             </div>
             <h2 className="text-xl font-semibold text-white">Level {currentLevel} top ten</h2>
-            <p className="mt-1 text-sm text-slate-400">{GAME_LEVELS[currentLevel].name}</p>
+            <p className="mt-1 text-sm text-slate-400">{gameMode === 'falling' ? 'Falling Keys' : 'Focus Drill'} · {GAME_LEVELS[currentLevel].name}</p>
           </div>
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-400">All time</span>
         </div>

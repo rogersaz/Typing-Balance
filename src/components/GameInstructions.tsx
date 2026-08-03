@@ -1,12 +1,14 @@
 import React from 'react';
 import { CircleGauge, Info, Lightbulb, ListChecks } from 'lucide-react';
 import { GAME_LEVELS } from '../utils/gameConfig';
+import type { GameMode } from '../utils/gameConfig';
 
 interface GameInstructionsProps {
   level: number;
+  gameMode: GameMode;
 }
 
-export const GameInstructions = ({ level }: GameInstructionsProps) => {
+export const GameInstructions = ({ level, gameMode }: GameInstructionsProps) => {
   const levelConfig = GAME_LEVELS[level];
   
   const getLevelInstructions = () => {
@@ -46,7 +48,7 @@ export const GameInstructions = ({ level }: GameInstructionsProps) => {
             <Info className="h-4 w-4" aria-hidden="true" />
             Quick guide
           </div>
-          <h2 className="text-2xl font-semibold text-white">How level {level} works</h2>
+          <h2 className="text-2xl font-semibold text-white">How {gameMode === 'falling' ? 'Falling Keys' : `level ${level}`} works</h2>
         </div>
         <p className="max-w-md text-sm leading-6 text-slate-400">{levelConfig.description}</p>
       </div>
@@ -57,8 +59,18 @@ export const GameInstructions = ({ level }: GameInstructionsProps) => {
             Game rules
           </h3>
           <ul className="list-disc space-y-3 pl-5 text-sm leading-6 text-slate-400 marker:text-cyan-300">
-            {getLevelInstructions()}
-            <li>You have 60 seconds to achieve the highest score possible</li>
+            {gameMode === 'falling' ? (
+              <>
+                <li>Type each key before it crosses the danger line</li>
+                <li>You have three lives; a missed falling key costs one life</li>
+                <li>The round lasts 60 seconds or until all lives are gone</li>
+              </>
+            ) : (
+              <>
+                {getLevelInstructions()}
+                <li>You have 60 seconds to achieve the highest score possible</li>
+              </>
+            )}
           </ul>
         </div>
         
@@ -70,7 +82,7 @@ export const GameInstructions = ({ level }: GameInstructionsProps) => {
           <ul className="list-disc space-y-3 pl-5 text-sm leading-6 text-slate-400 marker:text-violet-300">
             <li>{levelConfig.correctPoints} point{levelConfig.correctPoints > 1 ? 's' : ''} for each correct keystroke</li>
             <li>{levelConfig.incorrectPoints} points for each incorrect keystroke</li>
-            <li>The letter will turn red when you make a mistake</li>
+            <li>{gameMode === 'falling' ? 'Build combos to earn up to 3 bonus points per key' : 'The letter will turn red when you make a mistake'}</li>
           </ul>
         </div>
 
@@ -80,9 +92,9 @@ export const GameInstructions = ({ level }: GameInstructionsProps) => {
             Pro tips
           </h3>
           <ul className="list-disc space-y-3 pl-5 text-sm leading-6 text-slate-400 marker:text-amber-300">
-            <li>Position your hands properly on the keyboard for best results</li>
+            <li>{gameMode === 'falling' ? 'Clear the lowest key first—it is closest to the danger line' : 'Position your hands properly on the keyboard for best results'}</li>
             <li>Focus on accuracy rather than speed to avoid penalties</li>
-            <li>Practice regularly to improve your typing skills</li>
+            <li>{gameMode === 'falling' ? 'Five correct keys in a row activates your first combo bonus' : 'Practice regularly to improve your typing skills'}</li>
           </ul>
         </div>
       </div>
