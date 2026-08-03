@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info } from 'lucide-react';
+import { CircleGauge, Info, Lightbulb, ListChecks } from 'lucide-react';
 import { GAME_LEVELS } from '../utils/gameConfig';
 
 interface GameInstructionsProps {
@@ -39,38 +39,53 @@ export const GameInstructions = ({ level }: GameInstructionsProps) => {
   };
 
   return (
-    <div className="bg-white/10 backdrop-blur-lg rounded-lg p-8 mt-8">
-      <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
-        <Info className="w-6 h-6" />
-        How to Play - Level {level}
-      </h2>
-      <div className="space-y-4">
+    <section className="mt-6 rounded-[28px] border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl sm:p-7">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold mb-2">Game Rules:</h3>
-          <ul className="list-disc list-inside space-y-2 text-gray-200">
+          <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">
+            <Info className="h-4 w-4" aria-hidden="true" />
+            Quick guide
+          </div>
+          <h2 className="text-2xl font-semibold text-white">How level {level} works</h2>
+        </div>
+        <p className="max-w-md text-sm leading-6 text-slate-400">{levelConfig.description}</p>
+      </div>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="rounded-2xl border border-white/10 bg-slate-950/30 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
+            <ListChecks className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+            Game rules
+          </h3>
+          <ul className="list-disc space-y-3 pl-5 text-sm leading-6 text-slate-400 marker:text-cyan-300">
             {getLevelInstructions()}
             <li>You have 60 seconds to achieve the highest score possible</li>
           </ul>
         </div>
         
-        <div>
-          <h3 className="text-lg font-semibold mb-2">Scoring System:</h3>
-          <ul className="list-disc list-inside space-y-2 text-gray-200">
+        <div className="rounded-2xl border border-white/10 bg-slate-950/30 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
+            <CircleGauge className="h-4 w-4 text-violet-300" aria-hidden="true" />
+            Scoring
+          </h3>
+          <ul className="list-disc space-y-3 pl-5 text-sm leading-6 text-slate-400 marker:text-violet-300">
             <li>{levelConfig.correctPoints} point{levelConfig.correctPoints > 1 ? 's' : ''} for each correct keystroke</li>
             <li>{levelConfig.incorrectPoints} points for each incorrect keystroke</li>
             <li>The letter will turn red when you make a mistake</li>
           </ul>
         </div>
 
-        <div>
-          <h3 className="text-lg font-semibold mb-2">Tips:</h3>
-          <ul className="list-disc list-inside space-y-2 text-gray-200">
+        <div className="rounded-2xl border border-white/10 bg-slate-950/30 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
+            <Lightbulb className="h-4 w-4 text-amber-300" aria-hidden="true" />
+            Pro tips
+          </h3>
+          <ul className="list-disc space-y-3 pl-5 text-sm leading-6 text-slate-400 marker:text-amber-300">
             <li>Position your hands properly on the keyboard for best results</li>
             <li>Focus on accuracy rather than speed to avoid penalties</li>
             <li>Practice regularly to improve your typing skills</li>
           </ul>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
